@@ -1,0 +1,71 @@
+name: "Oddball auditif"
+description: "Détection Go/No-Go de sons déviants."
+
+audio:
+  standard_frequency: 1000
+  deviant_frequency: 1200
+  tone_duration: 0.2
+  volume: 0.8
+
+markers:
+  standard: 120
+  deviant: 121
+  hit: 170
+  false_alarm: 171
+
+designs:
+  1:
+    name: "Standard 80/20"
+    paradigm: event
+    final_rest_duration: 10.0
+    rest_duration: 12.0
+    instruction_duration: 3.0
+    pre_block_fixation: 1.0
+    soa_min: 1.2
+    soa_max: 1.8
+    prop_deviant: 0.20
+    blocks:
+      - {n_trials: 80}
+      - {n_trials: 80}
+      - {n_trials: 80}
+
+  2:
+    name: "Dense 80/20"
+    paradigm: event
+    final_rest_duration: 10.0
+    rest_duration: 10.0
+    instruction_duration: 3.0
+    pre_block_fixation: 1.0
+    soa_min: 1.0
+    soa_max: 1.5
+    prop_deviant: 0.20
+    blocks:
+      - {n_trials: 100}
+      - {n_trials: 100}
+
+  3:
+    name: "Court 80/20"
+    paradigm: event
+    final_rest_duration: 10.0
+    rest_duration: 8.0
+    instruction_duration: 3.0
+    pre_block_fixation: 1.0
+    soa_min: 1.2
+    soa_max: 1.8
+    prop_deviant: 0.20
+    blocks:
+      - {n_trials: 80}
+
+  4:
+    name: "70/30"
+    paradigm: event
+    final_rest_duration: 10.0
+    rest_duration: 10.0
+    instruction_duration: 3.0
+    pre_block_fixation: 1.0
+    soa_min: 1.2
+    soa_max: 1.8
+    prop_deviant: 0.30
+    blocks:
+      - {n_trials: 80}
+      - {n_trials: 80}
