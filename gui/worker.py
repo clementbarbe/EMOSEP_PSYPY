@@ -5,12 +5,14 @@ from __future__ import annotations
 from pathlib import Path
 
 from PyQt6.QtCore import QObject, pyqtSignal, pyqtSlot
+from core.errors import AbortExperiment
 
 
 class ExperimentWorker(QObject):
     """Construit et exécute une expérience dans un thread Qt dédié."""
 
     finished = pyqtSignal(str)
+    aborted = pyqtSignal(str)
     failed = pyqtSignal(str)
 
     def __init__(self, settings_path: Path, launch_config: dict) -> None:
@@ -54,6 +56,8 @@ class ExperimentWorker(QObject):
                 seed=cfg.get("seed"),
             )
             self.finished.emit(str(saved) if saved is not None else "")
+        except AbortExperiment as exc:
+            self.aborted.emit(str(exc))
         except Exception as exc:
             self.failed.emit(f"{type(exc).__name__}: {exc}")
         finally:

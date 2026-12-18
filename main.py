@@ -46,7 +46,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--design", default="1", help="Identifiant numérique du design.")
     parser.add_argument("--participant", "--pid", dest="participant", help="Label sujet BIDS, avec ou sans sub-.")
     parser.add_argument("--session", default="01", help="Label session BIDS, avec ou sans ses-.")
-    parser.add_argument("--run", default="auto", help="Numéro de run ou 'auto'.")
+    parser.add_argument("--run", default="auto", help="Numéro du premier run ou 'auto'.")
     parser.add_argument("--screen", type=int, default=None, help="Index PsychoPy de l'écran.")
     parser.add_argument(
         "--fullscreen",
@@ -161,7 +161,18 @@ def main() -> int:
         print_tasks()
         return 0
     if args.task:
-        return run_cli(args)
+        from core.errors import AbortExperiment
+        try:
+            return run_cli(args)
+        except AbortExperiment as exc:
+            print(f"Acquisition interrompue — {exc}", file=sys.stderr)
+            return 130
+
+    # Sur les postes Ubuntu sans droits administrateur, Qt peut utiliser une
+    # copie locale de libxcb-cursor0 extraite depuis le paquet de la distribution.
+    cursor = ROOT / ".venv/qt-xcb/usr/lib/x86_64-linux-gnu/libxcb-cursor.so.0"
+    if sys.platform.startswith("linux") and cursor.is_file():
+        ctypes.CDLL(str(cursor))
 
     from gui import show_gui
 

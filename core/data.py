@@ -61,21 +61,31 @@ class OutputPaths:
 
     def resolve_run(self, task_name: str) -> str:
         """Résout le run demandé ou choisit le premier numéro libre."""
-        self.ensure()
-        if self.settings.requested_run is not None:
-            run = self.settings.requested_run
-            if list(self.func_dir.glob(f"{self.stem(task_name, run)}*")):
-                raise FileExistsError(
-                    f"Le run {run} existe déjà pour task={task_name}; "
-                    "choisir un autre run pour éviter tout écrasement."
-                )
-            return run
+        return self.resolve_runs(task_name, 1)[0]
 
-        for index in range(1, 1000):
-            run = f"{index:02d}"
-            if not list(self.func_dir.glob(f"{self.stem(task_name, run)}*")):
-                return run
-        raise RuntimeError("Impossible de trouver un numéro de run libre (<1000).")
+    def resolve_runs(self, task_name: str, count: int) -> list[str]:
+        """Vérifie toute la série avant le premier trigger, même en mode auto."""
+        self.ensure()
+        if count < 1:
+            raise ValueError("Nombre de runs invalide.")
+        requested = self.settings.requested_run
+        starts = [int(requested)] if requested else range(1, 1001 - count)
+        for start in starts:
+            runs = [f"{i:02d}" for i in range(start, start + count)]
+            try:
+                for run in runs:
+                    self.check_available(task_name, run)
+            except FileExistsError:
+                if requested:
+                    raise
+                continue
+            return runs
+        raise RuntimeError("Pas assez de numéros de run consécutifs libres (<1000).")
+
+    def check_available(self, task_name: str, run: str) -> None:
+        """Refuse d'écraser les fichiers d'une acquisition existante."""
+        if any(self.func_dir.glob(f"{self.stem(task_name, run)}_*")):
+            raise FileExistsError(f"Le run {run} existe déjà pour task={task_name}.")
 
 
 class DataWriter:

@@ -200,6 +200,9 @@ class TaskPanel(QWidget):
             paradigm = str(design.get("paradigm", "block"))
             blocks = design.get("blocks", [])
             n_trials = sum(int(block.get("n_trials", 0)) for block in blocks)
+            if "n_runs" in design:
+                summary_lines.append(f"D{design_id}: {name} — {design['n_runs']} runs de {n_trials} essais")
+                continue
             summary_lines.append(
                 f"D{design_id}: {name} — {paradigm}, "
                 f"{len(blocks)} bloc(s), {n_trials} essai(s)"
@@ -311,6 +314,7 @@ class ExperimentMenu(QMainWindow):
 
         self.tabs = QTabWidget()
         display_names = {
+            "emosep": "EMOSEP",
             "flanker": "Flanker",
             "nback": "N-Back",
             "oddball": "Oddball",
@@ -388,8 +392,10 @@ class ExperimentMenu(QMainWindow):
         self.worker.moveToThread(self.thread)
         self.thread.started.connect(self.worker.run)
         self.worker.finished.connect(self._on_finished)
+        self.worker.aborted.connect(self._on_aborted)
         self.worker.failed.connect(self._on_failed)
         self.worker.finished.connect(self.thread.quit)
+        self.worker.aborted.connect(self.thread.quit)
         self.worker.failed.connect(self.thread.quit)
         self.thread.finished.connect(self._cleanup_worker)
         self.thread.start()
@@ -397,9 +403,15 @@ class ExperimentMenu(QMainWindow):
     def _on_finished(self, saved_path: str) -> None:
         """Réactive le menu après un run terminé normalement."""
         self.tabs.setEnabled(True)
-        self.status_label.setText("Run terminé.")
+        self.status_label.setText("Acquisition terminée.")
         if saved_path:
-            QMessageBox.information(self, "Run terminé", f"Données sauvegardées :\n{saved_path}")
+            QMessageBox.information(self, "Acquisition terminée", f"Dossier des résultats\n{Path(saved_path).parent}")
+
+    def _on_aborted(self, message: str) -> None:
+        """Signale une interruption contrôlée sans la confondre avec un crash."""
+        self.tabs.setEnabled(True)
+        self.status_label.setText("Acquisition interrompue.")
+        QMessageBox.information(self, "Acquisition interrompue", message)
 
     def _on_failed(self, message: str) -> None:
         """Affiche une erreur remontée depuis le worker."""

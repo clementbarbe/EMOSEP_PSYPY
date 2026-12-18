@@ -1,4 +1,4 @@
-"""Classe de base lisible commune aux quatre tâches fMRI."""
+"""Classe de base lisible commune aux tâches fMRI."""
 
 from __future__ import annotations
 
@@ -60,6 +60,7 @@ class BaseTask:
         self.run_id = run
         self._init_design(task_config, design_id, seed)
         self.metadata = dict(session_metadata or {})
+        self.run_in_series = self.metadata.get("run_in_series", 1)
         self.run_status = "preparing"
         self.stop_reason: str | None = None
         self.run_end_time: float | None = None
@@ -153,6 +154,7 @@ class BaseTask:
     ) -> None:
         """Génère et valide exactement les essais utilisés en acquisition."""
         task = cls.__new__(cls)
+        task.run_in_series = 1
         task._init_design(task_config, design_id, seed)
         task._generate_trials()
 
@@ -342,6 +344,8 @@ class BaseTask:
             self.print_summary()
         except Exception as exc:
             self.logger.warning(f"Résumé impossible : {exc}")
+        if not self.cleanup_errors and self.run_status == "completed" and self.run_in_series < self.design.get("n_runs", 1):
+            return saved
         try:
             self.show_text_timed(
                 "Fin du run." if self.run_status == "completed" else "Run interrompu ou en erreur.\nPrévenir l'expérimentateur.",

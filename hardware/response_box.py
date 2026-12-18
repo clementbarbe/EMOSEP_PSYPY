@@ -23,10 +23,17 @@ class KeyboardResponseBox:
         from psychopy.hardware import keyboard
 
         self._keyboard = keyboard.Keyboard(clock=psychopy_clock)
+        # PsychoPy peut réutiliser le périphérique de la séance précédente.
+        self._keyboard.clock = psychopy_clock
+        self._clock = psychopy_clock
+        self._last_press: dict[str, float] = {}
+        self._cleared_at = float("-inf")
 
     def clear_events(self) -> None:
         """Supprime les événements clavier en attente."""
         self._keyboard.clearEvents()
+        self._cleared_at = self._clock.getTime()
+        self._last_press.clear()
 
     def get_keys(
         self,
@@ -34,11 +41,23 @@ class KeyboardResponseBox:
         *,
         wait_release: bool = False,
     ) -> list[Any]:
-        """Retourne les touches PsychoPy disponibles sans blocage."""
-        return self._keyboard.getKeys(
-            keyList=None if key_list is None else list(key_list),
-            waitRelease=wait_release,
-        )
+        """Inclut les impulsions déjà relâchées entre deux lectures du clavier."""
+        allowed = None if key_list is None else list(key_list)
+        keys = self._keyboard.getKeys(keyList=allowed, waitRelease=wait_release)
+        if wait_release:
+            return keys
+
+        # PsychoPy peut classer un appui bref uniquement parmi les relâchements.
+        # Les deux événements portent le même RT de début d'appui.
+        keys += self._keyboard.getKeys(keyList=allowed, waitRelease=True)
+        presses = []
+        for key in sorted(keys, key=lambda k: k.rt if k.rt is not None else float("inf")):
+            if key.rt is not None:
+                if key.rt < self._cleared_at or key.rt <= self._last_press.get(key.name, float("-inf")):
+                    continue
+                self._last_press[key.name] = key.rt
+            presses.append(key)
+        return presses
 
     def close(self) -> None:
         """Ne fait rien : PsychoPy gère le clavier globalement."""

@@ -56,33 +56,49 @@ class Experiment:
         task_class: Type,
         seed: int | None = None,
     ) -> Path | None:
-        """Instancie la tâche et exécute un run complet."""
-        run = self.paths.resolve_run(task_name)
-        stem = self.paths.stem(task_name, run)
-        writer = DataWriter(
-            output_dir=self.paths.func_dir,
-            stem=stem,
-            logger=self.logger,
-            enabled=self.settings.save_data,
-        )
-        try:
-            task = task_class(
-            win=self.win,
-            clock=self.clock,
-            settings=self.settings,
-            hardware=self.hardware,
-            writer=writer,
-            logger=self.logger,
-            task_name=task_name,
-            task_config=copy.deepcopy(task_config),
-            design_id=design_id,
-            run=run,
-            seed=seed,
-            session_metadata=self.metadata,
+        """Enchaîne les runs du design avec une graine commune et un trigger par run."""
+        design = task_config["designs"][design_id]
+        runs = self.paths.resolve_runs(task_name, int(design.get("n_runs", 1)))
+        saved = None
+        for position, run in enumerate(runs, start=1):
+            if position > 1:
+                self.paths.check_available(task_name, run)
+                self.clock.trigger_wall_time = None
+                self.hardware.marker_events.clear()
+                self.win.nDroppedFrames = 0
+
+            writer = DataWriter(
+                output_dir=self.paths.func_dir,
+                stem=self.paths.stem(task_name, run),
+                logger=self.logger,
+                enabled=self.settings.save_data,
             )
-            return task.run()
-        finally:
-            writer.close()
+            try:
+                task = task_class(
+                    win=self.win,
+                    clock=self.clock,
+                    settings=self.settings,
+                    hardware=self.hardware,
+                    writer=writer,
+                    logger=self.logger,
+                    task_name=task_name,
+                    task_config=copy.deepcopy(task_config),
+                    design_id=design_id,
+                    run=run,
+                    seed=seed,
+                    session_metadata={**self.metadata, "run_in_series": position},
+                )
+                seed = task.seed
+                saved = task.run()
+            finally:
+                writer.close()
+            if position < len(runs):
+                task.show_text_timed(
+                    f"Pause\n\nRun {position} sur {len(runs)} terminé.\n"
+                    "Restez immobile et détendez-vous.",
+                    float(design["inter_run_pause"]),
+                )
+        return saved
 
     def close(self) -> None:
         """Ferme hardware, fenêtre PsychoPy et logger de manière idempotente."""
